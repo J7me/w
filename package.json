@@ -1,0 +1,18 @@
+{
+  "name": "waifu2x-bot",
+  "version": "1.0.0",
+  "description": "Waifu2x Telegram Bot",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js",
+    "dev": "nodemon bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.21.1",
+    "axios": "^1.6.0",
+    "form-data": "^4.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.0"
+  }
+}

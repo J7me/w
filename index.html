@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Waifu2x</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            padding: 16px;
+            min-height: 100vh;
+        }
+        .container { max-width: 400px; margin: 0 auto; }
+        h1 { 
+            text-align: center; 
+            background: linear-gradient(45deg, #667eea, #764ba2); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 20px;
+        }
+        .card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 16px;
+            padding: 16px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .label { font-size: 12px; text-transform: uppercase; opacity: 0.6; margin-bottom: 10px; }
+        .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+        .tab {
+            flex: 1;
+            padding: 12px;
+            background: rgba(255,255,255,0.05);
+            border: none;
+            border-radius: 12px;
+            color: #888;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        .tab.active { background: linear-gradient(45deg, #667eea, #764ba2); color: white; }
+        .input-file { display: none; }
+        .file-label {
+            display: block;
+            padding: 40px 20px;
+            border: 2px dashed rgba(255,255,255,0.2);
+            border-radius: 12px;
+            text-align: center;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .file-label:hover { border-color: #667eea; background: rgba(102,126,234,0.1); }
+        .file-label.loaded { border-color: #4ecdc4; background: rgba(78,205,196,0.1); }
+        .url-input {
+            width: 100%;
+            padding: 14px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 14px;
+            display: none;
+        }
+        .options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+        .btn {
+            padding: 12px 8px;
+            background: rgba(255,255,255,0.05);
+            border: 2px solid transparent;
+            border-radius: 10px;
+            color: #aaa;
+            font-size: 13px;
+            cursor: pointer;
+            transition: 0.2s;
+            text-align: center;
+        }
+        .btn.active { border-color: #667eea; background: rgba(102,126,234,0.2); color: #fff; }
+        #captcha { display: flex; justify-content: center; margin: 20px 0; min-height: 65px; }
+        .submit {
+            width: 100%;
+            padding: 18px;
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: #fff;
+            border: none;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+        .submit:disabled { opacity: 0.4; cursor: not-allowed; }
+        .submit:not(:disabled):hover { transform: translateY(-2px); box-shadow: 0 10px 30px rgba(102,126,234,0.4); }
+        .preview { max-width: 100%; max-height: 150px; border-radius: 8px; margin-top: 10px; display: none; }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>✨ Waifu2x</h1>
+        
+        <!-- Источник -->
+        <div class="card">
+            <div class="label">📤 Источник изображения</div>
+            <div class="tabs">
+                <button class="tab active" onclick="setSource('file')">Файл</button>
+                <button class="tab" onclick="setSource('url')">Ссылка</button>
+            </div>
+            
+            <input type="file" id="fileInput" class="input-file" accept="image/*" onchange="handleFile(this)">
+            <label for="fileInput" class="file-label" id="fileLabel">
+                📎 Нажми для загрузки<br>
+                <small style="opacity:0.5">Макс. 5MB</small>
+            </label>
+            <input type="text" id="urlInput" class="url-input" placeholder="https://example.com/image.jpg" oninput="updateState()">
+            <img id="preview" class="preview">
+        </div>
+
+        <!-- Настройки -->
+        <div class="card">
+            <div class="label">🎨 Тип изображения</div>
+            <div class="options">
+                <button class="btn active" onclick="setOpt('style','art',this)">Арт</button>
+                <button class="btn" onclick="setOpt('style','art_scan',this)">Сканы</button>
+                <button class="btn" onclick="setOpt('style','photo',this)">Фото</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">🔧 Устранение шума</div>
+            <div class="options">
+                <button class="btn" onclick="setOpt('noise','-1',this)">Нет</button>
+                <button class="btn active" onclick="setOpt('noise','0',this)">Слаб</button>
+                <button class="btn" onclick="setOpt('noise','1',this)">Сред</button>
+                <button class="btn" onclick="setOpt('noise','2',this)">Сильн</button>
+                <button class="btn" onclick="setOpt('noise','3',this)">Макс</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">📏 Масштаб</div>
+            <div class="options">
+                <button class="btn" onclick="setOpt('scale','-1',this)">Нет</button>
+                <button class="btn" onclick="setOpt('scale','1',this)">1.6x</button>
+                <button class="btn active" onclick="setOpt('scale','2',this)">2x</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="label">🖼️ Формат</div>
+            <div class="options">
+                <button class="btn active" onclick="setOpt('format','0',this)">PNG</button>
+                <button class="btn" onclick="setOpt('format','1',this)">WebP</button>
+            </div>
+        </div>
+
+        <!-- CAPTCHA -->
+        <div class="card">
+            <div class="label">🔒 Проверка безопасности</div>
+            <div id="captcha"></div>
+        </div>
+
+        <button class="submit" id="submitBtn" onclick="submit()" disabled>
+            ✨ Обработать
+        </button>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+        tg.enableClosingConfirmation();
+
+        let state = {
+            source: 'file',
+            file: null,
+            url: '',
+            style: 'art',
+            noise: '0',
+            scale: '2',
+            format: '0',
+            captcha: null
+        };
+
+        // Turnstile callback
+        window.onloadTurnstileCallback = function() {
+            turnstile.render('#captcha', {
+                sitekey: '0x4AAAAAABqlY7DKXMzoS81U',
+                theme: 'dark',
+                callback: function(token) {
+                    state.captcha = token;
+                    checkSubmit();
+                },
+                'expired-callback': function() {
+                    state.captcha = null;
+                    checkSubmit();
+                }
+            });
+        };
+
+        function setSource(src) {
+            state.source = src;
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            event.target.classList.add('active');
+            
+            document.getElementById('fileLabel').style.display = src === 'file' ? 'block' : 'none';
+            document.getElementById('urlInput').style.display = src === 'url' ? 'block' : 'none';
+            document.getElementById('preview').style.display = 'none';
+            
+            if (src === 'url') state.file = null;
+            checkSubmit();
+        }
+
+        function handleFile(input) {
+            const file = input.files[0];
+            if (!file) return;
+            
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Файл слишком большой (макс. 5MB)');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                state.file = e.target.result;
+                document.getElementById('preview').src = e.target.result;
+                document.getElementById('preview').style.display = 'block';
+                document.getElementById('fileLabel').classList.add('loaded');
+                document.getElementById('fileLabel').innerHTML = '✅ ' + file.name + '<br><small>' + (file.size/1024).toFixed(1) + ' KB</small>';
+                checkSubmit();
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function setOpt(key, value, btn) {
+            state[key] = value;
+            btn.parentElement.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            checkSubmit();
+        }
+
+        function updateState() {
+            state.url = document.getElementById('urlInput').value.trim();
+            checkSubmit();
+        }
+
+        function checkSubmit() {
+            const hasSource = state.source === 'file' ? !!state.file : state.url.length > 5;
+            const hasCaptcha = !!state.captcha;
+            const hasProcessing = state.noise !== '-1' || state.scale !== '-1';
+            
+            document.getElementById('submitBtn').disabled = !(hasSource && hasCaptcha && hasProcessing);
+        }
+
+        function submit() {
+            const btn = document.getElementById('submitBtn');
+            btn.disabled = true;
+            btn.textContent = '⏳ Отправка...';
+
+            tg.sendData(JSON.stringify({
+                type: 'process',
+                source: state.source,
+                file: state.file,
+                url: state.url,
+                style: state.style,
+                noise: state.noise,
+                scale: state.scale,
+                format: state.format,
+                captcha: state.captcha
+            }));
+
+            btn.textContent = '✅ Отправлено!';
+            setTimeout(() => tg.close(), 500);
+        }
+    </script>
+</body>
+</html>
